@@ -23,6 +23,7 @@
 - **Download queue restored twice at startup**: the extra restore call was removed, Core restores it itself.
 - **Credentials saved stale config**: saving Qobuz credentials or the preferred source now refreshes the cached config so later saves cannot overwrite them.
 - **Update progress spinner stayed on screen** while the activation prompt was open.
+- **Automatic update, review fixes** (#14): `+build` metadata is stripped before counting versions behind; a download that fails mid-stream deletes its partial file; the `checksums.txt` fetch and the APK download check the HTTP status instead of treating a 403 or 404 as a checksum problem; a retry after a cancelled install reuses the already verified file; the check throws on a non-Android platform so the blocked screen shows an error instead of a dead end; the cold-start check now writes its 24 hour throttle timestamp, so a resume shortly after launch no longer fires a second check; the app-level provider watch lives in its own `Consumer` and is no longer rebuilt on unrelated rebuilds.
 
 ### Build and tooling
 - Core is pinned in `CORE_VERSION` (v0.31.0). `libflacidal.so` is no longer tracked by git; `tool/build_core.sh` builds it and refuses an older or mismatched Core. A build without the libraries fails with an explicit message.
@@ -30,6 +31,59 @@
 - CI runs `flutter analyze --fatal-infos --fatal-warnings` and `flutter test --coverage` and fails on any error.
 - `palette_generator` (discontinued) replaced by the Flutter SDK; see `docs/dependencies.md` for the other dependencies.
 - The state of an endpoint (live or down) is not shown: Core does not expose it yet. This will be added when a Core release provides it.
+- `FlacCore` talks to the Core through a string-level `CoreTransport`, with `callResult` and `callResultAsync` helpers that unwrap the result payload, so provider tests run against a fake transport instead of the native library.
+
+### flacidal-core v0.21.1 to v0.31.0 changes included in this release
+Beta.12 shipped Core v0.21.1. This release pins Core v0.31.0 (`CORE_VERSION`). Everything that changed in the Core in between (v0.32.0 is not part of this release):
+
+**v0.21.2**
+- A self-hosted endpoint reachable at a Tailscale or Headscale tailnet IP (CGNAT range `100.64.0.0/10`) is no longer rejected as insecure.
+- Browsing a GitHub-hosted extension registry no longer returns 404 on every entry: the Core now requests `extension.json`, the real manifest name.
+
+**v0.22.0**
+- New `dateFormat` setting for the DATE tag (`full` or `year`), applied to FLAC and MP3 files.
+- Every log entry is also written to a rotated `flacidal.log` in the data directory (5 MB, two backups).
+- New `language` field in the config (automatic, `en`, `fr` or `de`), used by the language selector.
+
+**v0.23.0**
+- Rename templates containing `..`, an absolute path or a drive letter are rejected, and `{artist}/{album}/{title}` creates the missing sub-folders.
+
+**v0.24.0**
+- Endpoints start as `untested` and become `live` only after a real success or a successful probe; per-endpoint probes with three reference tracks; a failed probe never blacklists an endpoint. Soulseek reports `untested` until a connection or download succeeds.
+
+**v0.25.0**
+- Tidal requests are bounded to 6 seconds and a stream failure carries an actionable message.
+- The Qobuz fallback is guarded against a missing service or source.
+- The Soulseek login goroutine no longer dereferences closed listeners.
+- Control characters are stripped from m3u8 entries.
+- Swallowed cache, tag and rotation errors are logged, and empty lists are returned as arrays.
+- `config.json` is written atomically with owner-only permissions.
+- The conversion output folder is created when missing and ffmpeg errors are summarized.
+
+**v0.26.0**
+- The download folder is validated and listing errors are reported instead of looking like an empty library.
+
+**v0.27.0**
+- The file listing reads only FLAC headers and keeps a per-file cache.
+
+**v0.28.0**
+- The whole application is built once in `core.New`; `NewCore(dataDir)` stays as a wrapper, so the mobile bridge is unchanged. `Core.ApplyConfig` reconfigures every component without a restart and the config is owned by the Core.
+- New default source order (self-hosted first, then public sources, Soulseek last) with a one-time migration of the saved order; a saved order without Soulseek gets it appended last.
+- Behavior for the app: the persisted download queue is restored at startup, per-track history is recorded for every finished job, m3u8 generation, skipping unavailable tracks, Jellyfin and the YouTube fallback follow the config from startup, the number of workers follows `concurrentDownloads` (4 by default), Amazon is always registered, the Soulseek client is registered only when `soulseekEnabled` is true, the default download folder is created and the default quality and file name format are applied when empty, and the Qobuz fallback is set only when Qobuz is enabled and available.
+
+**v0.29.0**
+- The native client is the only Soulseek engine; `sldl` and `Config.SoulseekBinaryPath` are removed (existing configs still load).
+- New connection test (`TestSoulseekLogin`) on a throwaway session and a `SoulseekHealth` status that stays `untested` until a login or download succeeds. Server login refusals are reported instead of ending in a timeout.
+- Leftover partial Soulseek downloads are removed on the first session and `Close` no longer waits for a login or transfer in progress.
+
+**v0.30.0**
+- One management entry point for extensions (list, install, install from registry, uninstall, enable, credentials, registries, browse, effective source order). The official registry is offered on first launch.
+- Hardened install (valid ids, `https` zips of at most 5 MiB, atomic install, outbound calls confined to the declared host and the `network` permission).
+- Mobile impact: an extension installed through `installExtension` arrives disabled and must be enabled with `enableExtension`; `getExtensions` returns `ExtensionInfo` (`manifest`, `enabled`, `hosts`, `authSet`, `category`) without `authData` or `dir`; errors carry stable codes (`extension.invalid_id`, `extension.reserved_id`, `extension.insecure_url`, `extension.too_large`, `extension.invalid_zip`, `extension.invalid_manifest`, `extension.not_found`, `extension.invalid_auth_field`, `extension.registry`); `setSourceOrder` accepts the id of an installed extension.
+- Registry installs and updates are tied to what was listed, and an update keeps credentials only while the extension talks to the same host, scheme and port.
+
+**v0.31.0**
+- `LogBuffer.Subscribe` delivers each new log entry (non blocking, bounded per subscriber).
 
 ## v0.8.0-beta.12: 2026-09-23
 

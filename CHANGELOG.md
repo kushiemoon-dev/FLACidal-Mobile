@@ -23,18 +23,19 @@
 - **Download queue restored twice at startup**: the extra restore call was removed, Core restores it itself.
 - **Credentials saved stale config**: saving Qobuz credentials or the preferred source now refreshes the cached config so later saves cannot overwrite them.
 - **Update progress spinner stayed on screen** while the activation prompt was open.
+- **Config export kept some secrets**: the Jellyfin API key and the user and password written in proxy and endpoint URLs are now removed from the exported file (Core v0.32.1).
 - **Automatic update, review fixes** (#14): `+build` metadata is stripped before counting versions behind; a download that fails mid-stream deletes its partial file; the `checksums.txt` fetch and the APK download check the HTTP status instead of treating a 403 or 404 as a checksum problem; a retry after a cancelled install reuses the already verified file; the check throws on a non-Android platform so the blocked screen shows an error instead of a dead end; the cold-start check now writes its 24 hour throttle timestamp, so a resume shortly after launch no longer fires a second check; the app-level provider watch lives in its own `Consumer` and is no longer rebuilt on unrelated rebuilds.
 
 ### Build and tooling
-- Core is pinned in `CORE_VERSION` (v0.31.0). `libflacidal.so` is no longer tracked by git; `tool/build_core.sh` builds it and refuses an older or mismatched Core. A build without the libraries fails with an explicit message.
+- Core is pinned in `CORE_VERSION` (v0.32.1). `libflacidal.so` is no longer tracked by git; `tool/build_core.sh` builds it and refuses an older or mismatched Core. A build without the libraries fails with an explicit message.
 - Release builds fail unless signing is configured; CI signs with a release keystore and rejects any APK carrying the Android debug certificate.
 - CI runs `flutter analyze --fatal-infos --fatal-warnings` and `flutter test --coverage` and fails on any error.
 - `palette_generator` (discontinued) replaced by the Flutter SDK; see `docs/dependencies.md` for the other dependencies.
 - The state of an endpoint (live or down) is not shown: Core does not expose it yet. This will be added when a Core release provides it.
 - `FlacCore` talks to the Core through a string-level `CoreTransport`, with `callResult` and `callResultAsync` helpers that unwrap the result payload, so provider tests run against a fake transport instead of the native library.
 
-### flacidal-core v0.21.1 to v0.31.0 changes included in this release
-Beta.12 shipped Core v0.21.1. This release pins Core v0.31.0 (`CORE_VERSION`). Everything that changed in the Core in between (v0.32.0 is not part of this release):
+### flacidal-core v0.21.1 to v0.32.1 changes included in this release
+Beta.12 shipped Core v0.21.1. This release pins Core v0.32.1 (`CORE_VERSION`). Everything that changed in the Core in between:
 
 **v0.21.2**
 - A self-hosted endpoint reachable at a Tailscale or Headscale tailnet IP (CGNAT range `100.64.0.0/10`) is no longer rejected as insecure.
@@ -84,6 +85,15 @@ Beta.12 shipped Core v0.21.1. This release pins Core v0.31.0 (`CORE_VERSION`). E
 
 **v0.31.0**
 - `LogBuffer.Subscribe` delivers each new log entry (non blocking, bounded per subscriber).
+
+**v0.32.0**
+- Tidal album search results carry the record label (first 20 results).
+- `deleteFile` accepts `.m4a` files as well as FLAC. The `listFiles` RPC used by the Library is unchanged and still lists FLAC only.
+- A Dolby Atmos request fails instead of falling back to another quality.
+- Go-only additions not used by the app yet: per-request quality, `.m4a` listing, batch analysis with a CSV or JSON report.
+
+**v0.32.1**
+- Config export also blanks the Jellyfin API key and removes the user and password from every URL setting (proxy, Jellyfin, custom and priority endpoints).
 
 ## v0.8.0-beta.12: 2026-09-23
 
